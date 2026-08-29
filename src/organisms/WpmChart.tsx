@@ -52,12 +52,18 @@ export function WpmChart({ samples }: WpmChartProps) {
     return () => media.removeEventListener('change', onChange);
   }, []);
 
-  const lineData = samples.map((sample) => ({ ...sample }));
-  const errorData = samples
-    .filter((sample) => (sample.errorsThisSecond ?? 0) > 0)
-    .map((sample) => ({ ...sample }));
+  const chartData = samples.map((sample) => ({
+    second: sample.second,
+    wpm: sample.wpm,
+    rawWpm: sample.rawWpm,
+    // Null on seconds with no error so the Scatter draws a dot only where an
+    // error occurred; the dot sits on the WPM curve (yAxisId="wpm").
+    errorPoint: (sample.errorsThisSecond ?? 0) > 0 ? sample.wpm : null,
+    // Kept on every row so the tooltip "Errors" row can show the count.
+    errorsThisSecond: sample.errorsThisSecond ?? 0,
+  }));
 
-  if (lineData.length < 2) {
+  if (chartData.length < 2) {
     return (
       <section aria-label="WPM over time" className="mx-auto w-full max-w-4xl">
         <div className="flex h-[220px] items-center justify-center rounded-lg border border-surface bg-surface/40 sm:h-80">
@@ -75,7 +81,7 @@ export function WpmChart({ samples }: WpmChartProps) {
         </div>
         <div className="order-1 h-[220px] sm:order-2 sm:h-80">
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={lineData} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
+            <ComposedChart data={chartData} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
               <CartesianGrid stroke="var(--color-surface-2)" strokeDasharray="3 3" vertical={false} />
               <XAxis
                 dataKey="second"
@@ -96,7 +102,6 @@ export function WpmChart({ samples }: WpmChartProps) {
                 axisLine={false}
                 tickFormatter={(value) => formatNumber(Number(value))}
               />
-              <YAxis yAxisId="errors" orientation="right" hide />
               <Tooltip
                 cursor={{ stroke: 'var(--color-text-dim)', strokeDasharray: '3 3' }}
                 isAnimationActive={!reducedMotion}
@@ -109,10 +114,18 @@ export function WpmChart({ samples }: WpmChartProps) {
                 labelStyle={{ color: 'var(--color-text-dim)' }}
                 itemStyle={{ color: 'var(--color-text)' }}
                 labelFormatter={(value) => `Second ${formatNumber(Number(value ?? 0))}`}
-                formatter={(value, name) => [
-                  formatNumber(Number(value ?? 0), { maximumFractionDigits: 1 }),
-                  String(name),
-                ]}
+                formatter={(value, name, entry) => {
+                  if (name === 'Errors') {
+                    return [
+                      formatNumber(Number(entry?.payload?.errorsThisSecond ?? 0)),
+                      String(name),
+                    ];
+                  }
+                  return [
+                    formatNumber(Number(value ?? 0), { maximumFractionDigits: 1 }),
+                    String(name),
+                  ];
+                }}
               />
               <Line
                 yAxisId="wpm"
@@ -135,9 +148,8 @@ export function WpmChart({ samples }: WpmChartProps) {
                 isAnimationActive={!reducedMotion}
               />
               <Scatter
-                data={errorData}
-                yAxisId="errors"
-                dataKey="errorsThisSecond"
+                yAxisId="wpm"
+                dataKey="errorPoint"
                 name="Errors"
                 fill="var(--color-incorrect)"
                 isAnimationActive={!reducedMotion}
