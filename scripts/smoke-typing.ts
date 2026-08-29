@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { appendText, applyKey, initTest, isComplete } from '../src/features/typing/engine';
 import { buildSample, computeMetrics, countRemainingWords } from '../src/features/typing/metrics';
 import { buildAppendBatch } from '../src/features/typing/sources';
+import { useTypingStore } from '../src/features/typing/store/typingStore';
 import type { TypingSnapshot } from '../src/features/typing/types';
 
 function check(name: string, fn: () => void): void {
@@ -103,6 +104,45 @@ check('countRemainingWords counts whole words from an offset', () => {
   assert.equal(countRemainingWords(snapshot.chars, 0), 3);
   assert.equal(countRemainingWords(snapshot.chars, 5), 2); // from the space after "hello"
   assert.equal(countRemainingWords(snapshot.chars, 6), 2); // from "world"
+});
+
+// --- Phase 2: store wiring ---------------------------------------------------
+check('Phase 2: store passes mode to the engine and appends in time mode', () => {
+  const store = useTypingStore;
+  store.getState().initTest(
+    'a b',
+    { text: 'a b', status: 'ready', source: 'local' },
+    { mode: 'time', time: 30 },
+  );
+  store.getState().applyKey('a');
+  store.getState().applyKey(' ');
+  store.getState().applyKey('b');
+  const state = store.getState();
+  assert.equal(state.snapshot.phase, 'running', 'time mode stays running at buffer end');
+  assert.ok(state.snapshot.chars.length > 3, 'buffer was appended before exhaustion');
+  assert.ok(state.lastKeyAppliedAt > 0, 'lastKeyAppliedAt tracked');
+});
+
+check('Phase 2: store pushSecond feeds the previous error total', () => {
+  const store = useTypingStore;
+  store.getState().initTest(
+    'aaa bbb',
+    { text: 'aaa bbb', status: 'ready', source: 'local' },
+    { mode: 'time', time: 30 },
+  );
+  store.getState().applyKey('a'); // correct
+  store.getState().applyKey('z'); // incorrect -> errorsTotal 1
+  store.getState().pushSecond(1, 1000);
+  const s1 = store.getState().perSecond.find((s) => s.second === 1);
+  assert.equal(s1?.errorsThisSecond, 1, 'error-second delta is 1');
+  assert.equal(s1?.errors, 1, 'cumulative errors as of second 1');
+
+  store.getState().applyKey('a'); // correct
+  store.getState().applyKey(' '); // correct
+  store.getState().pushSecond(2, 2000);
+  const s2 = store.getState().perSecond.find((s) => s.second === 2);
+  assert.equal(s2?.errorsThisSecond, 0, 'clean-second delta is 0');
+  assert.equal(s2?.errors, 1, 'cumulative errors stays monotonic');
 });
 
 console.log('\nAll smoke assertions passed.');

@@ -1,7 +1,9 @@
 import { create } from 'zustand';
 import type { TestConfig } from '../../config/types';
-import { applyKey as engineApplyKey, initTest as engineInitTest } from '../engine';
+import { APPEND_THRESHOLD_CHARS } from '../constants';
+import { appendText, applyKey as engineApplyKey, initTest as engineInitTest } from '../engine';
 import { appendSample, buildSample } from '../metrics';
+import { buildAppendBatch } from '../sources';
 import type { PerSecondSample, TextSourceResult, TypingSnapshot } from '../types';
 
 export interface TypingStore {
@@ -13,6 +15,8 @@ export interface TypingStore {
   textVersion: number;
   /** Latest clock sample (absolute `performance.now()`) for pure live stats. */
   nowMs: number;
+  /** Timestamp of the last applied key — mobile input dedupe guard (§2.7). */
+  lastKeyAppliedAt: number;
   initTest: (text: string, source: TextSourceResult, config: TestConfig) => void;
   applyKey: (key: string) => void;
   pushSecond: (second: number, elapsedMs: number) => void;
@@ -45,20 +49,38 @@ export const useTypingStore = create<TypingStore>((set, get) => ({
   config: null,
   textVersion: 0,
   nowMs: 0,
+  lastKeyAppliedAt: 0,
 
   initTest: (text, source, config) => {
-    set({ snapshot: engineInitTest(text, config), perSecond: [], source, config, nowMs: 0 });
+    set({
+      snapshot: engineInitTest(text, config),
+      perSecond: [],
+      source,
+      config,
+      nowMs: 0,
+      lastKeyAppliedAt: 0,
+    });
   },
 
   applyKey: (key) => {
-    const { snapshot, perSecond } = get();
+    const { snapshot, perSecond, config } = get();
     if (snapshot.phase === 'finished') return;
     const now = performance.now();
-    const next = engineApplyKey(snapshot, key, now);
-    const patches: Partial<TypingStore> = { snapshot: next, nowMs: now };
+    const mode = config?.mode;
+    let next = engineApplyKey(snapshot, key, now, mode);
+    const patches: Partial<TypingStore> = { snapshot: next, nowMs: now, lastKeyAppliedAt: now };
     if (next.phase === 'finished' && next.startedAt !== null) {
       const elapsedMs = Math.max(0, (next.finishedAt ?? now) - next.startedAt);
-      patches.perSecond = appendSample(perSecond, buildSample(next, elapsedMs));
+      const prev = next.errorsBySecond[Math.floor(elapsedMs / 1000) - 1] ?? 0;
+      patches.perSecond = appendSample(perSecond, buildSample(next, elapsedMs, prev));
+    }
+    // Time mode: replenish the buffer before the typist reaches the end.
+    if (mode === 'time' && next.phase !== 'finished') {
+      const remaining = next.chars.length - next.currentIndex;
+      if (remaining < APPEND_THRESHOLD_CHARS) {
+        next = appendText(next, buildAppendBatch(config!));
+        patches.snapshot = next;
+      }
     }
     set(patches);
   },
@@ -66,7 +88,8 @@ export const useTypingStore = create<TypingStore>((set, get) => ({
   pushSecond: (second, elapsedMs) => {
     const { snapshot, perSecond } = get();
     if (snapshot.phase !== 'running') return;
-    const sample = buildSample(snapshot, elapsedMs);
+    const prev = snapshot.errorsBySecond[second - 1] ?? 0;
+    const sample = buildSample(snapshot, elapsedMs, prev);
     set({
       snapshot: { ...snapshot, errorsBySecond: { ...snapshot.errorsBySecond, [second]: snapshot.errorsTotal } },
       perSecond: appendSample(perSecond, sample),
@@ -79,15 +102,17 @@ export const useTypingStore = create<TypingStore>((set, get) => ({
     if (snapshot.phase !== 'running') return;
     const now = performance.now();
     const finished: TypingSnapshot = { ...snapshot, phase: 'finished', finishedAt: now };
+    const second = Math.floor(Math.max(0, elapsedMs) / 1000);
+    const prev = snapshot.errorsBySecond[second - 1] ?? 0;
     set({
       snapshot: finished,
-      perSecond: appendSample(perSecond, buildSample(finished, Math.max(0, elapsedMs))),
+      perSecond: appendSample(perSecond, buildSample(finished, Math.max(0, elapsedMs), prev)),
       nowMs: now,
     });
   },
 
   reset: () => {
-    set({ snapshot: emptySnapshot(), perSecond: [], source: null, nowMs: 0 });
+    set({ snapshot: emptySnapshot(), perSecond: [], source: null, nowMs: 0, lastKeyAppliedAt: 0 });
     get().requestNewText();
   },
 
