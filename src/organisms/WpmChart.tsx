@@ -52,9 +52,12 @@ export function WpmChart({ samples }: WpmChartProps) {
     return () => media.removeEventListener('change', onChange);
   }, []);
 
-  const data = samples.map((sample) => ({ ...sample }));
+  const lineData = samples.map((sample) => ({ ...sample }));
+  const errorData = samples
+    .filter((sample) => (sample.errorsThisSecond ?? 0) > 0)
+    .map((sample) => ({ ...sample }));
 
-  if (data.length < 2) {
+  if (lineData.length < 2) {
     return (
       <section aria-label="WPM over time" className="mx-auto w-full max-w-4xl">
         <div className="flex h-[220px] items-center justify-center rounded-lg border border-surface bg-surface/40 sm:h-80">
@@ -72,7 +75,7 @@ export function WpmChart({ samples }: WpmChartProps) {
         </div>
         <div className="order-1 h-[220px] sm:order-2 sm:h-80">
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
+            <ComposedChart data={lineData} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
               <CartesianGrid stroke="var(--color-surface-2)" strokeDasharray="3 3" vertical={false} />
               <XAxis
                 dataKey="second"
@@ -132,8 +135,9 @@ export function WpmChart({ samples }: WpmChartProps) {
                 isAnimationActive={!reducedMotion}
               />
               <Scatter
+                data={errorData}
                 yAxisId="errors"
-                dataKey="errors"
+                dataKey="errorsThisSecond"
                 name="Errors"
                 fill="var(--color-incorrect)"
                 isAnimationActive={!reducedMotion}

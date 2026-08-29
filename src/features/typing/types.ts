@@ -26,7 +26,11 @@ export interface PerSecondSample {
   second: number;
   wpm: number;
   rawWpm: number;
+  /** Cumulative errors as of this second (kept for backward-compat reads). */
   errors: number;
+  /** Errors that occurred during THIS second (delta). Optional so legacy
+   *  persisted samples without it remain valid. */
+  errorsThisSecond?: number;
 }
 
 export interface Metrics {

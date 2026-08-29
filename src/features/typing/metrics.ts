@@ -1,5 +1,5 @@
 import type { TestMode } from '../config/types';
-import { CHARS_PER_WORD } from './constants';
+import { CHARS_PER_WORD, SPACE_CHAR } from './constants';
 import type { CharState, CharStatus, Metrics, PerSecondSample, TypingSnapshot } from './types';
 
 export interface CharCounts {
@@ -20,6 +20,21 @@ export function countChars(chars: readonly CharState[]): CharCounts {
     counts[char.status as CharStatus] += 1;
   }
   return counts;
+}
+
+/** Remaining whole words in `chars` starting at `fromIndex` (live progress). */
+export function countRemainingWords(chars: readonly CharState[], fromIndex: number): number {
+  let words = 0;
+  let inWord = false;
+  for (let i = fromIndex; i < chars.length; i += 1) {
+    const isSpace = chars[i].char === SPACE_CHAR;
+    if (!isSpace && !inWord) {
+      inWord = true;
+      words += 1;
+    }
+    if (isSpace) inWord = false;
+  }
+  return words;
 }
 
 /** Raw WPM: all typed entries (correct + incorrect + extra) / 5 per minute. */
@@ -78,7 +93,11 @@ export function computeMetrics(
 }
 
 /** Per-second sample at a given elapsed time. */
-export function buildSample(snapshot: TypingSnapshot, elapsedMs: number): PerSecondSample {
+export function buildSample(
+  snapshot: TypingSnapshot,
+  elapsedMs: number,
+  previousErrorsTotal = 0,
+): PerSecondSample {
   const counts = countChars(snapshot.chars);
   const typedEntries = counts.correct + counts.incorrect + counts.extra;
   return {
@@ -86,6 +105,9 @@ export function buildSample(snapshot: TypingSnapshot, elapsedMs: number): PerSec
     wpm: netWpmAt(typedEntries, counts.incorrect + counts.extra, elapsedMs),
     rawWpm: rawWpmAt(typedEntries, elapsedMs),
     errors: snapshot.errorsTotal,
+    // Delta since the previous second's cumulative total (clamped defensively;
+    // backspace never decrements errorsTotal).
+    errorsThisSecond: Math.max(0, snapshot.errorsTotal - previousErrorsTotal),
   };
 }
 
