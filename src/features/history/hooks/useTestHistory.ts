@@ -14,24 +14,27 @@ export interface UseTestHistoryResult {
   exportFile: () => void;
   importFile: (raw: string) => number;
   stats: HistoryStats;
+  /** True when the last persistence attempt failed (e.g. localStorage quota). */
+  saveError: boolean;
 }
 
 /** History persisted to localStorage with import/export and derived stats. */
 export function useTestHistory(): UseTestHistoryResult {
   const [records, setRecords] = useState<TestRecord[]>(() => loadHistory());
+  const [saveError, setSaveError] = useState(false);
 
   const add = useCallback((record: TestRecord) => {
     setRecords((previous) => {
       const deduped = previous.filter((existing) => existing.id !== record.id);
       const next = [...deduped, record].sort((a, b) => b.completedAt - a.completedAt);
-      saveHistory(next);
+      setSaveError(!saveHistory(next));
       return next;
     });
   }, []);
 
   const clear = useCallback(() => {
     setRecords([]);
-    saveHistory([]);
+    setSaveError(!saveHistory([]));
   }, []);
 
   const exportFile = useCallback(() => {
@@ -42,7 +45,7 @@ export function useTestHistory(): UseTestHistoryResult {
     (raw: string): number => {
       const { records: merged, added } = parseAndMerge(records, raw);
       setRecords(merged);
-      saveHistory(merged);
+      setSaveError(!saveHistory(merged));
       return added;
     },
     [records],
@@ -50,5 +53,5 @@ export function useTestHistory(): UseTestHistoryResult {
 
   const stats = useMemo<HistoryStats>(() => computeHistoryStats(records), [records]);
 
-  return { records, add, clear, exportFile, importFile, stats };
+  return { records, add, clear, exportFile, importFile, stats, saveError };
 }

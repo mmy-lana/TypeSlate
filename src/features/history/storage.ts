@@ -20,10 +20,26 @@ export function loadHistory(): TestRecord[] {
   }
 }
 
+/** Keep full per-second data only for the newest records; older rows are pruned. */
+export const KEEP_FULL_PER_SECOND = 20;
+
+/**
+ * Bound what gets persisted so long histories stay far below the localStorage
+ * quota. Scalar stats are preserved for every record; only old `perSecond`
+ * arrays are stripped (those rows render "not enough data" in the chart).
+ * Records are newest-first by convention (useTestHistory sorts on add/merge).
+ */
+export function pruneForStorage(
+  records: readonly TestRecord[],
+  keepFull = KEEP_FULL_PER_SECOND,
+): TestRecord[] {
+  return records.map((record, index) => (index < keepFull ? record : { ...record, perSecond: [] }));
+}
+
 /** Safe localStorage write with quota guard; reports success/failure. */
 export function saveHistory(records: readonly TestRecord[]): boolean {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(pruneForStorage(records)));
     return true;
   } catch (reason) {
     console.warn('[typeslate] failed to persist history', reason);

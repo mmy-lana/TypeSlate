@@ -11,6 +11,7 @@ import { buildAppendBatch } from '../src/features/typing/sources';
 import { useTypingStore } from '../src/features/typing/store/typingStore';
 import type { TestRecord } from '../src/features/history/types';
 import { isTestRecord } from '../src/features/history/types';
+import { KEEP_FULL_PER_SECOND, pruneForStorage } from '../src/features/history/storage';
 import type { TypingSnapshot } from '../src/features/typing/types';
 
 function check(name: string, fn: () => void): void {
@@ -187,6 +188,21 @@ check('Bug 4.1: isTestRecord rejects unknown modes/sources/config and bad perSec
   );
   const legacy = { ...validRecord, perSecond: [{ second: 0, wpm: 0, rawWpm: 0, errors: 0 }] };
   assert.equal(isTestRecord(legacy), true, 'legacy perSecond without errorsThisSecond accepted');
+});
+
+check('Bug 4.2: pruneForStorage keeps 20 full perSecond and strips older ones', () => {
+  const records = Array.from({ length: 25 }, (_, index) => ({
+    ...validRecord,
+    id: `r${index}`,
+    completedAt: index,
+  }));
+  const pruned = pruneForStorage(records, KEEP_FULL_PER_SECOND);
+  assert.equal(pruned[0].perSecond.length, validRecord.perSecond.length, 'newest keeps full perSecond');
+  assert.equal(pruned[19].perSecond.length, validRecord.perSecond.length, 'index 19 keeps full perSecond');
+  assert.equal(pruned[20].perSecond.length, 0, 'index 20 stripped to []');
+  assert.equal(pruned[24].perSecond.length, 0, 'oldest stripped to []');
+  assert.equal(pruned[24].wpm, validRecord.wpm, 'scalars preserved on stripped records');
+  assert.equal(pruned[24].mode, validRecord.mode, 'mode preserved on stripped records');
 });
 
 console.log('\nAll smoke assertions passed.');

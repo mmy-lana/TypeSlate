@@ -110,6 +110,15 @@ export function StatsModal({ open, onClose, history }: StatsModalProps) {
         </header>
 
         <div className="flex flex-col gap-5 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-5">
+          {history.saveError && (
+            <p
+              role="alert"
+              className="rounded-lg border border-incorrect/40 bg-incorrect/10 px-3 py-2 text-xs text-incorrect"
+            >
+              History could not be saved — browser storage is full. Export and clear older records.
+            </p>
+          )}
+
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {summary.map((item) => (
               <div key={item.label} className="flex flex-col gap-0.5 rounded-lg border border-surface-2 bg-bg/40 px-3 py-2">
@@ -139,7 +148,7 @@ export function StatsModal({ open, onClose, history }: StatsModalProps) {
                       <span className="text-xs text-text-dim">{formatDateTime(record.completedAt)}</span>
                     </div>
                     <p className="mt-1 text-xs text-text-muted">
-                      {MODE_LABELS[record.mode]} · {formatNumber(record.durationSec, { maximumFractionDigits: 0 })}s ·{' '}
+                      {MODE_LABELS[record.mode] ?? record.mode} · {formatNumber(record.durationSec, { maximumFractionDigits: 0 })}s ·{' '}
                       {formatPercent(record.accuracy)}% accuracy
                     </p>
                   </li>
@@ -168,7 +177,7 @@ export function StatsModal({ open, onClose, history }: StatsModalProps) {
                         <td className="py-2 pr-3 whitespace-nowrap text-text-muted">
                           {formatDateTime(record.completedAt)}
                         </td>
-                        <td className="py-2 pr-3 text-text">{MODE_LABELS[record.mode]}</td>
+                        <td className="py-2 pr-3 text-text">{MODE_LABELS[record.mode] ?? record.mode}</td>
                         <td className="tnum py-2 pr-3 text-text-muted">
                           {formatNumber(record.durationSec, { maximumFractionDigits: 0 })}s
                         </td>
