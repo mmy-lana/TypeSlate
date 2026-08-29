@@ -9,6 +9,8 @@ import { appendText, applyKey, initTest, isComplete } from '../src/features/typi
 import { buildSample, computeMetrics, countRemainingWords } from '../src/features/typing/metrics';
 import { buildAppendBatch } from '../src/features/typing/sources';
 import { useTypingStore } from '../src/features/typing/store/typingStore';
+import type { TestRecord } from '../src/features/history/types';
+import { isTestRecord } from '../src/features/history/types';
 import type { TypingSnapshot } from '../src/features/typing/types';
 
 function check(name: string, fn: () => void): void {
@@ -143,6 +145,48 @@ check('Phase 2: store pushSecond feeds the previous error total', () => {
   const s2 = store.getState().perSecond.find((s) => s.second === 2);
   assert.equal(s2?.errorsThisSecond, 0, 'clean-second delta is 0');
   assert.equal(s2?.errors, 1, 'cumulative errors stays monotonic');
+});
+
+// --- Bug 4.1 / 4.2: history validation + pruning ----------------------------
+const validRecord: TestRecord = {
+  id: 'r1',
+  completedAt: 1000,
+  mode: 'time',
+  config: { time: 30 },
+  source: 'local',
+  targetChars: 10,
+  correctChars: 9,
+  incorrectChars: 1,
+  extraChars: 0,
+  missedChars: 0,
+  errorsTotal: 1,
+  durationSec: 10,
+  wpm: 50,
+  rawWpm: 55,
+  accuracy: 90,
+  consistency: 100,
+  perSecond: [
+    { second: 0, wpm: 0, rawWpm: 0, errors: 0 },
+    { second: 1, wpm: 50, rawWpm: 55, errors: 1, errorsThisSecond: 1 },
+  ],
+};
+
+check('Bug 4.1: isTestRecord rejects unknown modes/sources/config and bad perSecond', () => {
+  assert.equal(isTestRecord(validRecord), true, 'valid record accepted');
+  assert.equal(isTestRecord({ ...validRecord, mode: 'weird' }), false, 'unknown mode rejected');
+  assert.equal(isTestRecord({ ...validRecord, source: 'bogus' }), false, 'unknown source rejected');
+  assert.equal(
+    isTestRecord({ ...validRecord, config: { time: 45 } }),
+    false,
+    'config time outside TIME_OPTIONS rejected',
+  );
+  assert.equal(
+    isTestRecord({ ...validRecord, perSecond: [{ second: 0, wpm: 'x', rawWpm: 0, errors: 0 }] }),
+    false,
+    'non-numeric perSecond wpm rejected',
+  );
+  const legacy = { ...validRecord, perSecond: [{ second: 0, wpm: 0, rawWpm: 0, errors: 0 }] };
+  assert.equal(isTestRecord(legacy), true, 'legacy perSecond without errorsThisSecond accepted');
 });
 
 console.log('\nAll smoke assertions passed.');

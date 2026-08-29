@@ -1,4 +1,6 @@
+import { MODES, TIME_OPTIONS, WORD_OPTIONS } from '../config/constants';
 import type { TestConfig, TestMode } from '../config/types';
+import { TEXT_SOURCES } from '../typing/constants';
 import type { Metrics, PerSecondSample, TextSource, TextSourceResult, TypingSnapshot } from '../typing/types';
 
 export interface TestRecord {
@@ -34,6 +36,35 @@ export interface HistoryFile {
   records: TestRecord[];
 }
 
+const MODE_SET = new Set<string>(MODES);
+const SOURCE_SET = new Set<string>(TEXT_SOURCES);
+
+/** Per-second sample guard: all metrics numeric, `errorsThisSecond` optional. */
+function isPerSecondSample(value: unknown): value is PerSecondSample {
+  if (typeof value !== 'object' || value === null) return false;
+  const sample = value as Record<string, unknown>;
+  return (
+    typeof sample.second === 'number' &&
+    typeof sample.wpm === 'number' &&
+    typeof sample.rawWpm === 'number' &&
+    typeof sample.errors === 'number' &&
+    (sample.errorsThisSecond === undefined || typeof sample.errorsThisSecond === 'number')
+  );
+}
+
+/** Config guard: `time`/`words` numbers-or-undefined and, when present, valid options. */
+function isRecordConfig(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const config = value as Record<string, unknown>;
+  if (config.time !== undefined) {
+    if (typeof config.time !== 'number' || !TIME_OPTIONS.includes(config.time)) return false;
+  }
+  if (config.words !== undefined) {
+    if (typeof config.words !== 'number' || !WORD_OPTIONS.includes(config.words)) return false;
+  }
+  return true;
+}
+
 export function isTestRecord(value: unknown): value is TestRecord {
   if (typeof value !== 'object' || value === null) return false;
   const record = value as Record<string, unknown>;
@@ -41,7 +72,10 @@ export function isTestRecord(value: unknown): value is TestRecord {
     typeof record.id === 'string' &&
     typeof record.completedAt === 'number' &&
     typeof record.mode === 'string' &&
+    MODE_SET.has(record.mode) &&
     typeof record.source === 'string' &&
+    SOURCE_SET.has(record.source) &&
+    isRecordConfig(record.config) &&
     typeof record.targetChars === 'number' &&
     typeof record.correctChars === 'number' &&
     typeof record.incorrectChars === 'number' &&
@@ -53,7 +87,8 @@ export function isTestRecord(value: unknown): value is TestRecord {
     typeof record.rawWpm === 'number' &&
     typeof record.accuracy === 'number' &&
     typeof record.consistency === 'number' &&
-    Array.isArray(record.perSecond)
+    Array.isArray(record.perSecond) &&
+    record.perSecond.every(isPerSecondSample)
   );
 }
 
