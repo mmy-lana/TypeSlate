@@ -51,9 +51,14 @@ function isStringArray(payload: unknown): payload is string[] {
   );
 }
 
+/** Cached full /words.json list — reused by `buildAppendBatch` for time-mode
+ *  buffer replenishment once the initial fetch resolves. */
+let wordsCache: readonly string[] | null = null;
+
 async function fetchWords(): Promise<string[]> {
   const payload = await fetchJson('/words.json');
   if (!isStringArray(payload)) throw new Error('words.json is not a non-empty string array');
+  wordsCache = payload;
   return payload;
 }
 
@@ -68,6 +73,19 @@ function buildWordsText(words: readonly string[], config: TestConfig): string {
   }
   const count = config.words ?? 25;
   return seededShuffle(words, seed).slice(0, count).join(' ');
+}
+
+/**
+ * Synchronous batch builder for time-mode buffer replenishment. 80 words ≈
+ * 400 chars of headroom per append. Falls back to the inline word list if the
+ * initial fetch failed or has not resolved yet — never throws, never empty.
+ */
+export function buildAppendBatch(_config: TestConfig, batchSize = 80): string {
+  const seed = Date.now() % 2147483647;
+  const words = wordsCache ?? INLINE_FALLBACK_WORDS;
+  const pool: string[] = [];
+  while (pool.length < batchSize) pool.push(...words);
+  return seededShuffle(pool, seed).slice(0, batchSize).join(' ');
 }
 
 export async function loadWordsText(config: TestConfig): Promise<TextSourceResult> {

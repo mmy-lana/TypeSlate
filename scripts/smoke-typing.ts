@@ -1,0 +1,108 @@
+/**
+ * Pure-logic smoke test for the typing engine/metrics/sources fixes.
+ *
+ * Run: pnpm dlx tsx scripts/smoke-typing.ts
+ * No DOM required; exits non-zero on the first failed assertion.
+ */
+import assert from 'node:assert/strict';
+import { appendText, applyKey, initTest, isComplete } from '../src/features/typing/engine';
+import { buildSample, computeMetrics, countRemainingWords } from '../src/features/typing/metrics';
+import { buildAppendBatch } from '../src/features/typing/sources';
+import type { TypingSnapshot } from '../src/features/typing/types';
+
+function check(name: string, fn: () => void): void {
+  fn();
+  console.log(`ok - ${name}`);
+}
+
+// --- Bug 1.1: computeMetrics mode-aware missedChars -------------------------
+check('Bug 1.1: time mode missedChars is zero; words mode reflects pending', () => {
+  const snapshot = initTest('alpha beta gamma delta epsilon', { mode: 'time', time: 30 });
+  let typed = applyKey(snapshot, 'a', 1000);
+  typed = applyKey(typed, 'l', 1000);
+  typed = applyKey(typed, 'p', 1000);
+
+  const timeMetrics = computeMetrics(typed, 5000, 'time', []);
+  assert.equal(timeMetrics.missedChars, 0, 'time mode missedChars should be 0');
+
+  const wordsMetrics = computeMetrics(typed, 5000, 'words', []);
+  const pending = typed.chars.filter((c) => c.status === 'pending').length;
+  assert.equal(wordsMetrics.missedChars, pending, 'words mode missedChars should equal pending count');
+});
+
+// --- Bug 1.2: per-second error deltas --------------------------------------
+check('Bug 1.2: errorsThisSecond is a delta; errors stays cumulative', () => {
+  let snapshot = initTest('aaaa bbbb', { mode: 'words', words: 10 });
+  snapshot = applyKey(snapshot, 'a', 2000); // correct
+  snapshot = applyKey(snapshot, 'a', 2000); // correct
+  snapshot = applyKey(snapshot, 'a', 2000); // correct
+  snapshot = applyKey(snapshot, 'z', 2000); // incorrect -> errorsTotal 1
+
+  const errorSample = buildSample(snapshot, 2000, 0);
+  assert.equal(errorSample.errors, 1, 'cumulative errors as of the error second');
+  assert.equal(errorSample.errorsThisSecond, 1, 'delta on the error second is 1');
+
+  snapshot = applyKey(snapshot, ' ', 2500); // correct (space)
+  snapshot = applyKey(snapshot, 'b', 3000); // correct
+  snapshot = applyKey(snapshot, 'b', 3000); // correct
+  const cleanSample = buildSample(snapshot, 3000, 1);
+  assert.equal(cleanSample.errorsThisSecond, 0, 'delta is 0 on later clean seconds');
+  assert.equal(cleanSample.errors, 1, 'cumulative errors stays monotonic');
+});
+
+// --- Bug 1.3: mode-aware completion ----------------------------------------
+check('Bug 1.3: time mode never finishes on buffer exhaustion', () => {
+  let timeSnap = initTest('abc', { mode: 'time', time: 15 });
+  timeSnap = applyKey(timeSnap, 'a', 1000, 'time');
+  timeSnap = applyKey(timeSnap, 'b', 1000, 'time');
+  timeSnap = applyKey(timeSnap, 'c', 1000, 'time');
+  assert.equal(timeSnap.phase, 'running', 'time mode must stay running at buffer end');
+
+  const running: TypingSnapshot = { ...timeSnap, phase: 'running' };
+  assert.equal(isComplete(running, { mode: 'time', time: 30 }, 1000), false, 'not complete within budget');
+  assert.equal(isComplete(running, { mode: 'time', time: 30 }, 30000), true, 'complete at budget');
+});
+
+check('Bug 1.3: words mode still finishes on buffer exhaustion', () => {
+  let wordsSnap = initTest('abc', { mode: 'words', words: 10 });
+  wordsSnap = applyKey(wordsSnap, 'a', 1000, 'words');
+  wordsSnap = applyKey(wordsSnap, 'b', 1000, 'words');
+  wordsSnap = applyKey(wordsSnap, 'c', 1000, 'words');
+  assert.equal(wordsSnap.phase, 'finished', 'words mode finishes at buffer end');
+});
+
+// --- Bug 1.3: appendText + buildAppendBatch --------------------------------
+check('Bug 1.3: appendText appends pending chars without disturbing state', () => {
+  const base = initTest('hello world', { mode: 'time', time: 30 });
+  const extended = appendText(base, 'hello world');
+  // 11 chars + 1 leading separator space (last base char is non-space)
+  assert.equal(extended.chars.length, base.chars.length + 12);
+  assert.equal(extended.currentIndex, base.currentIndex, 'currentIndex untouched');
+  assert.equal(extended.phase, base.phase, 'phase untouched');
+  assert.equal(extended.errorsTotal, base.errorsTotal, 'errors untouched');
+  assert.ok(extended.chars.every((c) => c.status === 'pending'), 'all appended chars pending');
+
+  const spacedBase = initTest('hello ', { mode: 'time', time: 30 });
+  const extended2 = appendText(spacedBase, 'world');
+  assert.equal(extended2.chars.length, 6 + 5, 'no separator when last base char is a space');
+
+  const empty = appendText(base, '   ');
+  assert.equal(empty, base, 'empty/whitespace-only append returns the same snapshot');
+});
+
+check('Bug 1.3: buildAppendBatch returns a non-empty, clean word batch', () => {
+  const batch = buildAppendBatch({ mode: 'time', time: 30 });
+  assert.ok(batch.length > 0, 'batch is non-empty');
+  assert.equal(batch, batch.trim(), 'no leading/trailing whitespace');
+  assert.equal(batch.split(' ').length, 80, 'default batch is 80 words');
+});
+
+// --- countRemainingWords ----------------------------------------------------
+check('countRemainingWords counts whole words from an offset', () => {
+  const snapshot = initTest('hello world foo', { mode: 'words', words: 10 });
+  assert.equal(countRemainingWords(snapshot.chars, 0), 3);
+  assert.equal(countRemainingWords(snapshot.chars, 5), 2); // from the space after "hello"
+  assert.equal(countRemainingWords(snapshot.chars, 6), 2); // from "world"
+});
+
+console.log('\nAll smoke assertions passed.');
