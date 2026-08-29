@@ -96,17 +96,18 @@ export function TypingArea({ status, source }: TypingAreaProps) {
     const activeChar = activeCharRef.current;
     if (!viewport || !content || !activeChar) return;
 
-    const lineHeight = activeChar.offsetHeight;
+    const lineHeight = activeChar.offsetHeight || 36;
     const paddingTop = parseFloat(window.getComputedStyle(content).paddingTop) || 0;
     const x = activeChar.offsetLeft;
     const y = activeChar.offsetTop;
 
-    // Auto line-scroll: keep the active line anchored near the top.
-    const lineIndex = Math.max(0, Math.round((y - paddingTop) / lineHeight));
-    const anchorOffset = window.innerWidth >= 1024 ? lineHeight : 0;
-    const maxScroll = Math.max(0, content.scrollHeight - viewport.clientHeight);
-    const targetScroll = Math.min(Math.max(0, lineIndex * lineHeight - anchorOffset), maxScroll);
-    viewport.scrollTop = targetScroll;
+    // One-line auto-scroll: keep the active line as the SECOND visible line
+    // once the typist advances past line 1; line 1 stays pinned to the top
+    // while it is active. scrollTop is auto-clamped by the browser, so no
+    // explicit maxScroll clamp is required. floor (not round) maps the active
+    // char's offsetTop to its true 0-indexed line.
+    const lineIndex = Math.max(0, Math.floor((y - paddingTop) / lineHeight));
+    viewport.scrollTop = lineIndex >= 1 ? (lineIndex - 1) * lineHeight : 0;
 
     const visible = useTypingStore.getState().snapshot.phase !== 'finished';
     setCaret({ x, y, height: lineHeight, visible });
@@ -247,16 +248,19 @@ export function TypingArea({ status, source }: TypingAreaProps) {
       <div
         ref={viewportRef}
         className={cn(
-          'overflow-hidden',
-          'h-[4.5rem] sm:h-[5.25rem] lg:h-24',
+          'overflow-hidden select-none',
+          'h-[7.5rem] sm:h-[8.5rem] lg:h-[9.5rem]',
         )}
       >
-        <div ref={contentRef} className="relative whitespace-pre-wrap px-4 py-1 font-mono">
+        <div
+          ref={contentRef}
+          className="relative px-2 py-1 font-mono text-xl leading-relaxed text-text-muted sm:text-2xl sm:leading-relaxed lg:text-3xl lg:leading-relaxed"
+        >
           <Caret x={caret.x} y={caret.y} height={caret.height} visible={caret.visible} />
           {isLoading ? (
             <LoadingPlaceholder />
           ) : (
-            <span className="text-base leading-6 sm:text-xl sm:leading-7 lg:text-2xl lg:leading-8">
+            <div className="flex flex-wrap items-baseline">
               {words.map((word, wordIndex) => (
                 <WordView
                   key={wordIndex}
@@ -265,7 +269,7 @@ export function TypingArea({ status, source }: TypingAreaProps) {
                   activeCharRef={activeCharRef}
                 />
               ))}
-            </span>
+            </div>
           )}
         </div>
       </div>
