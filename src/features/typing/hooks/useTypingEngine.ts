@@ -4,8 +4,10 @@ import { useTypingStore } from '../store/typingStore';
 /**
  * Window-level keyboard wiring for the typing engine.
  *
- * - Printable keys → `store.applyKey` (Space is preventDefaulted to stop page scroll).
- * - `Backspace` → engine backspace transition.
+ * Character input lives on the hidden `<input data-ts-input>` in `TypingArea`
+ * (virtual keyboards only open for a focused input). This listener owns only
+ * the reset shortcuts:
+ *
  * - `Esc` → reset the test and request a fresh text.
  * - `Tab` + `Enter` → same reset, Monkeytype-style. Tab is captured only while
  *   running so keyboard users can still navigate the chrome when idle/finished.
@@ -18,7 +20,6 @@ import { useTypingStore } from '../store/typingStore';
 export function useTypingEngine(options: { enabled?: boolean } = {}): { isActive: boolean } {
   const { enabled = true } = options;
   const phase = useTypingStore((state) => state.snapshot.phase);
-  const applyKey = useTypingStore((state) => state.applyKey);
   const reset = useTypingStore((state) => state.reset);
   const tabDownRef = useRef(false);
 
@@ -42,15 +43,6 @@ export function useTypingEngine(options: { enabled?: boolean } = {}): { isActive
       if (key === 'Enter') {
         event.preventDefault();
         if (tabDownRef.current) reset();
-        return;
-      }
-
-      // Combo keys and multi-character keys never reach the engine.
-      if (event.ctrlKey || event.metaKey || event.altKey) return;
-      if (phase === 'finished') return;
-      if (key === 'Backspace' || key.length === 1) {
-        if (key === ' ') event.preventDefault();
-        applyKey(key);
       }
     };
 
@@ -64,7 +56,7 @@ export function useTypingEngine(options: { enabled?: boolean } = {}): { isActive
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
     };
-  }, [phase, applyKey, reset, enabled]);
+  }, [phase, reset, enabled]);
 
   return { isActive: phase === 'running' };
 }

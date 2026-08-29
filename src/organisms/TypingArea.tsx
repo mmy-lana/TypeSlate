@@ -1,4 +1,13 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react';
 import { Caret } from '../molecules/Caret';
 import { WordView } from '../molecules/WordView';
 import { cn } from '../lib/cn';
@@ -53,7 +62,9 @@ function findActivePosition(
 }
 
 /**
- * The target text display with the animated caret and automatic line-scroll.
+ * The target text display with the animated caret, automatic line-scroll, and
+ * a hidden off-screen `<input data-ts-input>` that owns the character channel
+ * so virtual keyboards open on touch devices.
  *
  * Measurement (read) and caret/scroll writes happen together in a single
  * `useLayoutEffect` — no layout reads in render, no interleaved reads/writes.
@@ -64,10 +75,12 @@ export function TypingArea({ status, source }: TypingAreaProps) {
   const chars = useTypingStore((state) => state.snapshot.chars);
   const currentIndex = useTypingStore((state) => state.snapshot.currentIndex);
   const phase = useTypingStore((state) => state.snapshot.phase);
+  const applyKey = useTypingStore((state) => state.applyKey);
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const activeCharRef = useRef<HTMLSpanElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const [caret, setCaret] = useState<CaretPosition>({ x: 0, y: 0, height: 24, visible: false });
 
   const words = useMemo(() => splitIntoWords(chars), [chars]);
@@ -94,11 +107,120 @@ export function TypingArea({ status, source }: TypingAreaProps) {
     setCaret({ x, y, height: lineHeight, visible: phase !== 'finished' });
   }, [currentIndex, chars, phase]);
 
+  // The hidden input is the character channel: focus it on mount so desktop
+  // keys and mobile virtual keyboards both land here.
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
+
+  // Refocus the input on blur unless the user moved focus to an overlay
+  // (role="dialog") or to interactive chrome (button/link/etc.) — those keep
+  // focus so Tab still navigates the page normally. Deferred via rAF so a
+  // just-opened modal/button receives its click/activation first.
+  const refocusUnlessModalOpen = useCallback((): void => {
+    requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (!(active instanceof HTMLElement)) return;
+      if (active.closest('[role="dialog"]') !== null) return;
+      const interactive =
+        active.matches('button, a, select, textarea, input, [contenteditable], [role="button"]');
+      if (interactive) return;
+      inputRef.current?.focus();
+    });
+  }, []);
+
+  // Single-application rules: every printable char is applied here with
+  // preventDefault (suppressing native insertion); Enter/Tab/Escape bubble to
+  // the window handler. The 50ms lastKeyAppliedAt guard in the native
+  // beforeinput listener dedupes the matching insertText that some
+  // browsers/mobile keyboards still emit after an already-handled keydown.
+  const onInputKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLInputElement>): void => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const key = event.key;
+      if (key === 'Backspace') {
+        event.preventDefault();
+        applyKey('Backspace');
+        return;
+      }
+      // Enter/Tab/Escape are handled by the window listener in useTypingEngine.
+      if (key === 'Enter' || key === 'Tab' || key === 'Escape') return;
+      if (key.length === 1) {
+        event.preventDefault();
+        applyKey(key);
+      }
+    },
+    [applyKey],
+  );
+
+  // React 19 does not dispatch its synthetic `onBeforeInput` from native
+  // `beforeinput` events (it derives it from keypress/textInput instead), so
+  // virtual keyboards — which only fire `beforeinput` — must be handled through
+  // a native listener. The 50ms lastKeyAppliedAt guard keeps this from
+  // double-applying when a physical keydown already handled the char.
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    const handleNativeBeforeInput = (event: InputEvent): void => {
+      switch (event.inputType) {
+        case 'insertText': {
+          event.preventDefault();
+          const now = performance.now();
+          const last = useTypingStore.getState().lastKeyAppliedAt;
+          if (now - last < 50) return; // keydown already applied it
+          const data = event.data ?? '';
+          for (const char of data) applyKey(char);
+          break;
+        }
+        case 'deleteContentBackward': {
+          event.preventDefault();
+          const now = performance.now();
+          const last = useTypingStore.getState().lastKeyAppliedAt;
+          if (now - last < 50) return; // keydown already applied it
+          applyKey('Backspace');
+          break;
+        }
+        default:
+          // insertCompositionText / insertReplacementText: no IME here.
+          event.preventDefault();
+      }
+    };
+    input.addEventListener('beforeinput', handleNativeBeforeInput);
+    return () => input.removeEventListener('beforeinput', handleNativeBeforeInput);
+  }, [applyKey]);
+
+  // Defense-in-depth: the uncontrolled input never accumulates text — every
+  // real insertion was already preventDefaulted in beforeinput.
+  const onInput = useCallback((event: FormEvent<HTMLInputElement>): void => {
+    event.currentTarget.value = '';
+  }, []);
+
   const isLoading = status === 'loading' || chars.length === 0;
   const activeCharIndex = active.wordIndex === -1 ? -1 : active.charIndex;
 
   return (
-    <section aria-label="Target text" className="mx-auto w-full max-w-4xl px-4 sm:px-6">
+    <section
+      aria-label="Target text"
+      className="mx-auto w-full max-w-4xl px-4 sm:px-6"
+      onClick={() => inputRef.current?.focus()}
+    >
+      <input
+        ref={inputRef}
+        data-ts-input
+        aria-hidden="true"
+        autoComplete="off"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        enterKeyHint="send"
+        inputMode="text"
+        className="absolute opacity-0 pointer-events-none -z-10 h-px w-px"
+        style={{ left: 0, top: 0 }}
+        defaultValue=""
+        onKeyDown={onInputKeyDown}
+        onInput={onInput}
+        onBlur={refocusUnlessModalOpen}
+      />
       <div
         ref={viewportRef}
         className={cn(
