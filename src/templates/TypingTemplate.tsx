@@ -18,6 +18,22 @@ export interface TypingTemplateProps {
 }
 
 /**
+ * Refocus the hidden typing input via rAF. Deferred one frame so a click that
+ * landed on a config pill / restart button completes first. The input's own
+ * `onBlur` handler (`refocusUnlessModalOpen` in TypingArea) schedules an
+ * earlier rAF that sees the just-clicked button as `activeElement` and no-ops
+ * (buttons are in its skip list); THIS rAF then moves focus to the input.
+ * Ordering is robust either way — see PLAN.md §3.1. The `<input data-ts-input>`
+ * is rendered unconditionally in TypingArea, so the selector always resolves,
+ * even mid text-reload after a config change / reset.
+ */
+function focusTypingInput(): void {
+  requestAnimationFrame(() => {
+    document.querySelector<HTMLElement>('[data-ts-input]')?.focus();
+  });
+}
+
+/**
  * Assembles the pre-result test screen: HeaderBar + ConfigBar + LiveStats +
  * TypingArea. The engine listener and history save live in `TestRoute`; this
  * template owns text adoption (store init when a text source becomes ready).
@@ -44,30 +60,34 @@ export function TypingTemplate({ isActive, onOpenStats }: TypingTemplateProps) {
     initTest(text, { text, status, source }, config);
   }, [status, text, source, config, phase, initTest]);
 
+  // Every config change and restart resets the store (bumping textVersion so
+  // useTextSource reloads fresh text) and refocuses the hidden input so the
+  // user can keep typing without re-clicking the text. `refocusUnlessModalOpen`
+  // in TypingArea deliberately skips refocus when a button is focused (so Tab
+  // still navigates chrome); these handlers are the explicit "resume typing"
+  // exception — clicking a pill / restart signals the user wants to type next.
   const handleModeChange = (nextMode: TestMode) => {
     setMode(nextMode);
     reset();
+    focusTypingInput();
   };
   const handleTimeChange = (nextTime: number) => {
     setTime(nextTime);
     reset();
+    focusTypingInput();
   };
   const handleWordsChange = (nextWords: number) => {
     setWords(nextWords);
     reset();
+    focusTypingInput();
   };
   // Restart: reset() bumps textVersion → useTextSource reloads fresh text →
   // the adoption effect above re-inits the snapshot with new chars, so any
   // restart (Esc / Tab+Enter / header button / badge) regenerates words. Then
   // refocus the hidden typing input so the user can keep typing immediately.
-  // `refocusUnlessModalOpen` in TypingArea deliberately skips refocus when a
-  // button is clicked (so Tab still navigates chrome); restart is the explicit
-  // exception — clicking it signals "resume typing", so we focus
-  // [data-ts-input] directly. The rAF guard in TypingArea then sees the input
-  // as activeElement and no-ops (no focus fight).
   const handleRestart = () => {
     reset();
-    document.querySelector<HTMLElement>('[data-ts-input]')?.focus();
+    focusTypingInput();
   };
 
   return (
