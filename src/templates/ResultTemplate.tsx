@@ -56,7 +56,14 @@ export function ResultTemplate({ onRestart, onOpenStats }: ResultTemplateProps) 
 
   if (metrics === null || source === null || config === null) return null;
 
-  const durationSec = Math.round(metrics.elapsedMs / 1000);
+  // Time mode: the configured budget (15/30/60) is the true duration —
+  // Math.round(elapsedMs/1000) would reflect setInterval drift (e.g. a 30s
+  // test ending at ~30.5s → "31s"). All other modes vary by text length, so
+  // they keep the rounded elapsed time.
+  const durationSec =
+    config.mode === 'time' && config.time !== undefined
+      ? config.time
+      : Math.round(metrics.elapsedMs / 1000);
 
   return (
     <main
