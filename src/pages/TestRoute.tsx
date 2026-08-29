@@ -46,7 +46,7 @@ export function TestRoute() {
     savedKeyRef.current = key;
 
     const elapsedMs = Math.max(0, key - (snapshot.startedAt ?? key));
-    const metrics = computeMetrics(snapshot, elapsedMs, perSecond);
+    const metrics = computeMetrics(snapshot, elapsedMs, config.mode, perSecond);
     history.add(buildTestRecord(snapshot, perSecond, source, config, metrics, elapsedMs));
   }, [phase, snapshot, perSecond, source, config, history]);
 

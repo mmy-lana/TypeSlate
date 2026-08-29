@@ -1,3 +1,4 @@
+import type { TestMode } from '../config/types';
 import { CHARS_PER_WORD } from './constants';
 import type { CharState, CharStatus, Metrics, PerSecondSample, TypingSnapshot } from './types';
 
@@ -53,6 +54,7 @@ export function computeConsistency(samples: readonly PerSecondSample[]): number 
 export function computeMetrics(
   snapshot: TypingSnapshot,
   elapsedMs: number,
+  mode: TestMode,
   samples: readonly PerSecondSample[] = [],
 ): Metrics {
   const counts = countChars(snapshot.chars);
@@ -64,7 +66,9 @@ export function computeMetrics(
     correctChars: counts.correct,
     incorrectChars: counts.incorrect,
     extraChars: counts.extra,
-    missedChars: counts.pending,
+    // Time mode: the timer — not the text — ends the test, so untyped buffer
+    // chars are NOT missed. All other modes count the untyped tail as missed.
+    missedChars: mode === 'time' ? 0 : counts.pending,
     elapsedMs,
     rawWpm: rawWpmAt(typedEntries, elapsedMs),
     netWpm: netWpmAt(typedEntries, uncorrectedErrors, elapsedMs),

@@ -32,10 +32,10 @@ export function ResultTemplate({ onRestart, onOpenStats }: ResultTemplateProps) 
   const config = useTypingStore((state) => state.config);
 
   const metrics = useMemo(() => {
-    if (snapshot.startedAt === null || snapshot.finishedAt === null) return null;
+    if (snapshot.startedAt === null || snapshot.finishedAt === null || config === null) return null;
     const elapsedMs = Math.max(0, snapshot.finishedAt - snapshot.startedAt);
-    return computeMetrics(snapshot, elapsedMs, perSecond);
-  }, [snapshot, perSecond]);
+    return computeMetrics(snapshot, elapsedMs, config.mode, perSecond);
+  }, [snapshot, config, perSecond]);
 
   if (metrics === null || source === null || config === null) return null;
 
