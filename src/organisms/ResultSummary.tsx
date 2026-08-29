@@ -32,7 +32,7 @@ function BreakdownCard({ metrics }: { metrics: Metrics }) {
   ];
 
   return (
-    <div className="col-span-2 rounded-lg border border-surface bg-surface/40 px-4 py-4 lg:col-span-4">
+    <div className="col-span-2 rounded-lg border border-surface bg-surface/40 px-4 py-4 lg:col-span-3 xl:col-span-4">
       <h2 className="text-xs font-medium uppercase tracking-wider text-text-dim">
         Character breakdown
       </h2>
@@ -57,7 +57,7 @@ export function ResultSummary({ metrics }: ResultSummaryProps) {
   return (
     <section
       aria-label="Test results"
-      className="mx-auto grid w-full max-w-4xl grid-cols-2 gap-3 lg:grid-cols-4"
+      className="mx-auto grid w-full max-w-4xl grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4"
     >
       <MetricCard label="WPM" value={formatWpm(metrics.netWpm)} accent />
       <MetricCard label="Raw WPM" value={formatWpm(metrics.rawWpm)} />

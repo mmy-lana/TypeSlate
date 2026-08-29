@@ -34,6 +34,7 @@ export function ModeSelector<T extends string>({
           aria-checked={value === option.value}
           active={value === option.value}
           onClick={() => onChange(option.value)}
+          className="snap-start"
         >
           {option.label}
         </Pill>

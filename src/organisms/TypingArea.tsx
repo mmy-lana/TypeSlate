@@ -106,12 +106,12 @@ export function TypingArea({ status, source }: TypingAreaProps) {
           'h-[4.5rem] sm:h-[5.25rem] lg:h-24',
         )}
       >
-        <div ref={contentRef} className="relative whitespace-pre px-4 py-1 font-mono">
+        <div ref={contentRef} className="relative whitespace-pre-wrap px-4 py-1 font-mono">
           <Caret x={caret.x} y={caret.y} height={caret.height} visible={caret.visible} />
           {isLoading ? (
             <LoadingPlaceholder />
           ) : (
-            <span className={cn('text-base leading-6 sm:text-xl sm:leading-7 lg:text-2xl lg:leading-8')}>
+            <span className="text-base leading-6 sm:text-xl sm:leading-7 lg:text-2xl lg:leading-8">
               {words.map((word, wordIndex) => (
                 <WordView
                   key={wordIndex}

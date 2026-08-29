@@ -41,9 +41,9 @@ export function HeaderBar({
         )}
       >
         <div className="flex items-center justify-between gap-3">
-          <p className="text-xl font-bold tracking-tight text-text">
+          <h1 className="text-xl font-bold tracking-tight text-text">
             Type<span className="text-accent">Slate</span>
-          </p>
+          </h1>
           <div className="flex items-center gap-1 sm:hidden">
             {onOpenStats && (
               <IconButton aria-label="Open test statistics" size="sm" onClick={onOpenStats}>

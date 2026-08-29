@@ -97,7 +97,7 @@ export function StatsModal({ open, onClose, history }: StatsModalProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="stats-modal-title"
-        className="max-h-[85dvh] w-full overflow-y-auto overscroll-contain rounded-t-2xl border border-surface bg-surface shadow-2xl sm:max-w-3xl sm:rounded-2xl"
+        className="flex max-h-[100dvh] w-full flex-col overflow-y-auto overscroll-contain border-t border-surface bg-surface shadow-2xl sm:max-h-[85dvh] sm:max-w-3xl sm:rounded-2xl sm:border"
         onClick={(event) => event.stopPropagation()}
       >
         <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-surface-2 bg-surface/95 px-4 py-3 backdrop-blur sm:px-6">
@@ -109,7 +109,7 @@ export function StatsModal({ open, onClose, history }: StatsModalProps) {
           </IconButton>
         </header>
 
-        <div className="flex flex-col gap-5 px-4 py-4 sm:px-6 sm:py-5">
+        <div className="flex flex-col gap-5 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-5">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {summary.map((item) => (
               <div key={item.label} className="flex flex-col gap-0.5 rounded-lg border border-surface-2 bg-bg/40 px-3 py-2">
