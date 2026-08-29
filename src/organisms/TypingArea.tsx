@@ -69,7 +69,8 @@ function findActivePosition(
  * Measurement (read) and caret/scroll writes happen together in a single
  * `useLayoutEffect` — no layout reads in render, no interleaved reads/writes.
  * The active line is anchored to the first visible line on mobile and the
- * second on desktop (per PLAN.md §4).
+ * second on desktop (per PLAN.md §4). The same measurement runs again on
+ * `resize`/`orientationchange` so the caret never floats.
  */
 export function TypingArea({ status, source }: TypingAreaProps) {
   const chars = useTypingStore((state) => state.snapshot.chars);
@@ -86,7 +87,10 @@ export function TypingArea({ status, source }: TypingAreaProps) {
   const words = useMemo(() => splitIntoWords(chars), [chars]);
   const active = useMemo(() => findActivePosition(words, currentIndex), [words, currentIndex]);
 
-  useLayoutEffect(() => {
+  // Measure the active char and align the caret + auto line-scroll. Reads the
+  // store's phase via getState so the callback is stable (no deps) and can be
+  // shared by the layout effect and the resize/orientationchange listeners.
+  const measureAndScroll = useCallback((): void => {
     const viewport = viewportRef.current;
     const content = contentRef.current;
     const activeChar = activeCharRef.current;
@@ -104,8 +108,25 @@ export function TypingArea({ status, source }: TypingAreaProps) {
     const targetScroll = Math.min(Math.max(0, lineIndex * lineHeight - anchorOffset), maxScroll);
     viewport.scrollTop = targetScroll;
 
-    setCaret({ x, y, height: lineHeight, visible: phase !== 'finished' });
-  }, [currentIndex, chars, phase]);
+    const visible = useTypingStore.getState().snapshot.phase !== 'finished';
+    setCaret({ x, y, height: lineHeight, visible });
+  }, []);
+
+  useLayoutEffect(() => {
+    measureAndScroll();
+  }, [currentIndex, chars, phase, measureAndScroll]);
+
+  // Re-measure on viewport changes so the caret snaps to the active char
+  // without a keystroke.
+  useEffect(() => {
+    const onViewportChange = (): void => measureAndScroll();
+    window.addEventListener('resize', onViewportChange);
+    window.addEventListener('orientationchange', onViewportChange);
+    return () => {
+      window.removeEventListener('resize', onViewportChange);
+      window.removeEventListener('orientationchange', onViewportChange);
+    };
+  }, [measureAndScroll]);
 
   // The hidden input is the character channel: focus it on mount so desktop
   // keys and mobile virtual keyboards both land here.
@@ -134,6 +155,8 @@ export function TypingArea({ status, source }: TypingAreaProps) {
   // the window handler. The 50ms lastKeyAppliedAt guard in the native
   // beforeinput listener dedupes the matching insertText that some
   // browsers/mobile keyboards still emit after an already-handled keydown.
+  // This is a resilience deviation from PLAN.md §2.7 (same goal, not dependent
+  // on React dispatching onBeforeInput).
   const onInputKeyDown = useCallback(
     (event: KeyboardEvent<HTMLInputElement>): void => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
