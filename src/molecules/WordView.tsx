@@ -12,12 +12,16 @@ export interface WordViewProps {
 }
 
 /**
- * Renders one word's characters as CharSpans, preserving the separating space
- * (parent container uses `whitespace-pre` so spaces render at monospace width).
+ * Renders one word's characters as CharSpans. The span is an atomic inline
+ * block that never breaks internally (`whitespace-nowrap`); line breaking
+ * happens between words via the flex-wrap parent in `TypingArea`. The trailing
+ * space is rendered (not skipped) so `activeCharRef` still attaches when the
+ * active char is the inter-word space — spacing is the natural monospace space
+ * width, matching the prior `whitespace-pre` output.
  */
 export function WordView({ word, activeCharIndex, activeCharRef }: WordViewProps) {
   return (
-    <span className="whitespace-pre">
+    <span className="inline-block whitespace-nowrap">
       {word.map((char, index) => (
         <CharSpan
           key={index}
