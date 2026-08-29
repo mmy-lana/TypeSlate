@@ -1,5 +1,6 @@
 import { BarChart3, RotateCcw } from 'lucide-react';
 import { IconButton } from '../atoms/IconButton';
+import { Tooltip } from '../atoms/Tooltip';
 import { ModeSelector, type SelectOption } from '../molecules/ModeSelector';
 import { cn } from '../lib/cn';
 import type { TestMode } from '../features/config/types';
@@ -19,6 +20,22 @@ const MODE_OPTIONS: readonly SelectOption<TestMode>[] = [
   { value: 'paragraph', label: 'Paragraph' },
   { value: 'numbers', label: 'Numbers' },
 ];
+
+const KBD_CLASS =
+  'inline-flex items-center rounded border border-surface-2 bg-surface px-1.5 py-0.5 font-mono text-[0.625rem] leading-none text-text';
+
+const RESTART_TOOLTIP = (
+  <span className="inline-flex items-center gap-1">
+    <span>Restart test</span>
+    <span>(</span>
+    <kbd className={KBD_CLASS}>Esc</kbd>
+    <span>or</span>
+    <kbd className={KBD_CLASS}>Tab</kbd>
+    <span>+</span>
+    <kbd className={KBD_CLASS}>Enter</kbd>
+    <span>)</span>
+  </span>
+);
 
 /**
  * Top chrome: brand, test-type selector, and Stats/Restart actions.
@@ -50,9 +67,11 @@ export function HeaderBar({
                 <BarChart3 aria-hidden="true" className="h-5 w-5" />
               </IconButton>
             )}
-            <IconButton aria-label="Restart test (Esc)" size="sm" onClick={onRestart}>
-              <RotateCcw aria-hidden="true" className="h-5 w-5" />
-            </IconButton>
+            <Tooltip side="bottom" align="end" content={RESTART_TOOLTIP}>
+              <IconButton aria-label="Restart test" size="sm" onClick={onRestart}>
+                <RotateCcw aria-hidden="true" className="h-5 w-5" />
+              </IconButton>
+            </Tooltip>
           </div>
         </div>
 
@@ -70,9 +89,11 @@ export function HeaderBar({
               <BarChart3 aria-hidden="true" className="h-5 w-5" />
             </IconButton>
           )}
-          <IconButton aria-label="Restart test (Esc)" size="sm" onClick={onRestart}>
-            <RotateCcw aria-hidden="true" className="h-5 w-5" />
-          </IconButton>
+          <Tooltip side="bottom" align="end" content={RESTART_TOOLTIP}>
+            <IconButton aria-label="Restart test" size="sm" onClick={onRestart}>
+              <RotateCcw aria-hidden="true" className="h-5 w-5" />
+            </IconButton>
+          </Tooltip>
         </div>
       </div>
     </header>

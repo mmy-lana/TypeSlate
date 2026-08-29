@@ -9,6 +9,9 @@ import { useTextSource } from '../features/typing/hooks/useTextSource';
 import { useTimer } from '../features/typing/hooks/useTimer';
 import { useTypingStore } from '../features/typing/store/typingStore';
 
+const KBD_CLASS =
+  'inline-flex items-center rounded border border-surface-2 bg-surface px-1.5 py-0.5 font-mono text-[0.625rem] leading-none text-text';
+
 export interface TypingTemplateProps {
   isActive: boolean;
   onOpenStats?: () => void;
@@ -53,7 +56,19 @@ export function TypingTemplate({ isActive, onOpenStats }: TypingTemplateProps) {
     setWords(nextWords);
     reset();
   };
-  const handleRestart = () => reset();
+  // Restart: reset() bumps textVersion → useTextSource reloads fresh text →
+  // the adoption effect above re-inits the snapshot with new chars, so any
+  // restart (Esc / Tab+Enter / header button / badge) regenerates words. Then
+  // refocus the hidden typing input so the user can keep typing immediately.
+  // `refocusUnlessModalOpen` in TypingArea deliberately skips refocus when a
+  // button is clicked (so Tab still navigates chrome); restart is the explicit
+  // exception — clicking it signals "resume typing", so we focus
+  // [data-ts-input] directly. The rAF guard in TypingArea then sees the input
+  // as activeElement and no-ops (no focus fight).
+  const handleRestart = () => {
+    reset();
+    document.querySelector<HTMLElement>('[data-ts-input]')?.focus();
+  };
 
   return (
     <main id="main" className="flex min-h-dvh flex-col bg-bg">
@@ -76,12 +91,20 @@ export function TypingTemplate({ isActive, onOpenStats }: TypingTemplateProps) {
       <div className="mx-auto flex w-full max-w-4xl flex-col items-center gap-4 px-4 sm:gap-6">
         <LiveStats />
         <TypingArea status={status} source={source} />
+        <button
+          type="button"
+          onClick={handleRestart}
+          className="inline-flex min-h-11 max-w-full flex-wrap items-center justify-center gap-1 rounded-md border border-surface-2 bg-surface/40 px-3 text-xs text-text-dim transition-colors duration-150 touch-manipulation select-none hover:bg-surface hover:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+        >
+          <kbd className={KBD_CLASS}>Tab</kbd>
+          <span>+</span>
+          <kbd className={KBD_CLASS}>Enter</kbd>
+          <span>or</span>
+          <kbd className={KBD_CLASS}>Esc</kbd>
+          <span>to restart with new words</span>
+        </button>
       </div>
       <div aria-hidden className="flex-1" />
-      <p className="pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-xs text-text-dim">
-        Press <kbd className="font-mono text-text-muted">Tab</kbd> then{' '}
-        <kbd className="font-mono text-text-muted">Enter</kbd> to restart
-      </p>
     </main>
   );
 }

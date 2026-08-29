@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { BarChart3, RotateCcw } from 'lucide-react';
 import { IconButton } from '../atoms/IconButton';
+import { Tooltip } from '../atoms/Tooltip';
 import { ResultSummary } from '../organisms/ResultSummary';
 import { WpmChart } from '../organisms/WpmChart';
 import { useTypingStore } from '../features/typing/store/typingStore';
@@ -12,6 +13,22 @@ export interface ResultTemplateProps {
   onRestart: () => void;
   onOpenStats?: () => void;
 }
+
+const KBD_CLASS =
+  'inline-flex items-center rounded border border-surface-2 bg-surface px-1.5 py-0.5 font-mono text-[0.625rem] leading-none text-text';
+
+const RESTART_TOOLTIP = (
+  <span className="inline-flex items-center gap-1">
+    <span>Restart test</span>
+    <span>(</span>
+    <kbd className={KBD_CLASS}>Esc</kbd>
+    <span>or</span>
+    <kbd className={KBD_CLASS}>Tab</kbd>
+    <span>+</span>
+    <kbd className={KBD_CLASS}>Enter</kbd>
+    <span>)</span>
+  </span>
+);
 
 const SOURCE_LABELS: Record<TextSource, string> = {
   local: 'Local word list',
@@ -56,9 +73,11 @@ export function ResultTemplate({ onRestart, onOpenStats }: ResultTemplateProps) 
               <BarChart3 aria-hidden="true" className="h-5 w-5" />
             </IconButton>
           )}
-          <IconButton aria-label="Restart test (Esc)" size="sm" onClick={onRestart}>
-            <RotateCcw aria-hidden="true" className="h-5 w-5" />
-          </IconButton>
+          <Tooltip side="bottom" align="end" content={RESTART_TOOLTIP}>
+            <IconButton aria-label="Restart test" size="sm" onClick={onRestart}>
+              <RotateCcw aria-hidden="true" className="h-5 w-5" />
+            </IconButton>
+          </Tooltip>
         </div>
       </header>
 
