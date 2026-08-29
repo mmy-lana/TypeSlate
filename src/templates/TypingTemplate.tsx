@@ -56,7 +56,7 @@ export function TypingTemplate({ isActive, onOpenStats }: TypingTemplateProps) {
   const handleRestart = () => reset();
 
   return (
-    <main id="main" className="flex min-h-dvh flex-col gap-4 bg-bg pb-10">
+    <main id="main" className="flex min-h-dvh flex-col bg-bg">
       <HeaderBar
         mode={mode}
         onModeChange={handleModeChange}
@@ -72,8 +72,16 @@ export function TypingTemplate({ isActive, onOpenStats }: TypingTemplateProps) {
         onWordsChange={handleWordsChange}
         dimmed={isActive}
       />
-      <LiveStats />
-      <TypingArea status={status} source={source} />
+      <div aria-hidden className="flex-1" />
+      <div className="mx-auto flex w-full max-w-4xl flex-col items-center gap-4 px-4 sm:gap-6">
+        <LiveStats />
+        <TypingArea status={status} source={source} />
+      </div>
+      <div aria-hidden className="flex-1" />
+      <p className="pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-xs text-text-dim">
+        Press <kbd className="font-mono text-text-muted">Tab</kbd> then{' '}
+        <kbd className="font-mono text-text-muted">Enter</kbd> to restart
+      </p>
     </main>
   );
 }

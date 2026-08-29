@@ -102,7 +102,7 @@ export function TypingArea({ status, source }: TypingAreaProps) {
       <div
         ref={viewportRef}
         className={cn(
-          'overflow-hidden rounded-lg border border-surface bg-surface/40',
+          'overflow-hidden',
           'h-[4.5rem] sm:h-[5.25rem] lg:h-24',
         )}
       >
