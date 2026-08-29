@@ -12,16 +12,20 @@ export interface WordViewProps {
 }
 
 /**
- * Renders one word's characters as CharSpans. The span is an atomic inline
- * block that never breaks internally (`whitespace-nowrap`); line breaking
- * happens between words via the flex-wrap parent in `TypingArea`. The trailing
- * space is rendered (not skipped) so `activeCharRef` still attaches when the
- * active char is the inter-word space — spacing is the natural monospace space
- * width, matching the prior `whitespace-pre` output.
+ * Renders one word's characters as CharSpans. The wrapper is an atomic
+ * inline-block that never breaks internally (`whitespace-pre` ⇒ text-wrap
+ * nowrap), so line breaking happens BETWEEN words via the flex-wrap parent in
+ * `TypingArea`. `whitespace-pre` (not `nowrap`) PRESERVES the trailing
+ * inter-word space at its natural monospace advance — `nowrap` collapses it to
+ * 0px (collapse trims trailing white space inside the box) and was the
+ * regression. The trailing space is rendered as a real CharSpan (not skipped)
+ * so `activeCharRef` still attaches when the active char is the inter-word
+ * space, keeping `offsetTop/offsetLeft/offsetHeight` valid through line wraps
+ * and the caret from freezing between words.
  */
 export function WordView({ word, activeCharIndex, activeCharRef }: WordViewProps) {
   return (
-    <span className="inline-block whitespace-nowrap">
+    <span className="inline-block whitespace-pre">
       {word.map((char, index) => (
         <CharSpan
           key={index}
