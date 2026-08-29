@@ -80,6 +80,7 @@ export function TypingArea({ status, source }: TypingAreaProps) {
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const flexRef = useRef<HTMLDivElement>(null);      // ← NEW: flex-wrap rows, for rowGap
   const activeCharRef = useRef<HTMLSpanElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [caret, setCaret] = useState<CaretPosition>({ x: 0, y: 0, height: 24, visible: false });
@@ -93,11 +94,17 @@ export function TypingArea({ status, source }: TypingAreaProps) {
   const measureAndScroll = useCallback((): void => {
     const viewport = viewportRef.current;
     const content = contentRef.current;
+    const flexEl = flexRef.current;
     const activeChar = activeCharRef.current;
     if (!viewport || !content || !activeChar) return;
 
     const lineHeight = activeChar.offsetHeight || 36;
     const paddingTop = parseFloat(window.getComputedStyle(content).paddingTop) || 0;
+    // flex-wrap row gap (gap-y-2 ⇒ 8px) extends the true line pitch beyond
+    // lineHeight. Fall back to 0 when flexEl is absent (loading placeholder
+    // unmounts the flex container) so the math degrades to the legacy pitch.
+    const rowGap = flexEl ? parseFloat(window.getComputedStyle(flexEl).rowGap) || 0 : 0;
+    const linePitch = lineHeight + rowGap;
     const x = activeChar.offsetLeft;
     const y = activeChar.offsetTop;
 
@@ -105,9 +112,11 @@ export function TypingArea({ status, source }: TypingAreaProps) {
     // once the typist advances past line 1; line 1 stays pinned to the top
     // while it is active. scrollTop is auto-clamped by the browser, so no
     // explicit maxScroll clamp is required. floor (not round) maps the active
-    // char's offsetTop to its true 0-indexed line.
-    const lineIndex = Math.max(0, Math.floor((y - paddingTop) / lineHeight));
-    viewport.scrollTop = lineIndex >= 1 ? (lineIndex - 1) * lineHeight : 0;
+    // char's offsetTop to its true 0-indexed line using the row-gap-aware
+    // pitch; both the floor and the scroll offset use the SAME pitch so they
+    // cannot drift apart.
+    const lineIndex = Math.max(0, Math.floor((y - paddingTop) / linePitch));
+    viewport.scrollTop = lineIndex >= 1 ? (lineIndex - 1) * linePitch : 0;
 
     const visible = useTypingStore.getState().snapshot.phase !== 'finished';
     setCaret({ x, y, height: lineHeight, visible });
@@ -260,7 +269,7 @@ export function TypingArea({ status, source }: TypingAreaProps) {
           {isLoading ? (
             <LoadingPlaceholder />
           ) : (
-            <div className="flex flex-wrap items-baseline">
+            <div ref={flexRef} className="flex flex-wrap items-baseline gap-y-2">
               {words.map((word, wordIndex) => (
                 <WordView
                   key={wordIndex}
