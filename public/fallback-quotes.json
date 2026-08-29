@@ -1,0 +1,7 @@
+[
+  { "id": 1, "quote": "Simplicity is the ultimate sophistication.", "author": "Leonardo da Vinci" },
+  { "id": 2, "quote": "Make it work, make it right, make it fast.", "author": "Kent Beck" },
+  { "id": 3, "quote": "The best code is no code at all.", "author": "Jeff Atwood" },
+  { "id": 4, "quote": "Talk is cheap. Show me the code.", "author": "Linus Torvalds" },
+  { "id": 5, "quote": "Programs must be written for people to read.", "author": "Harold Abelson" }
+]

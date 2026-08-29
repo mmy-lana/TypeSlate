@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #020617;          /* slate-950 */
+  --color-surface: #0f172a;     /* slate-900 */
+  --color-surface-2: #1e293b;   /* slate-800 */
+  --color-text: #e2e8f0;        /* slate-200 (typed correct) */
+  --color-text-muted: #64748b;  /* slate-500 (untyped) */
+  --color-text-dim: #475569;    /* slate-600 (labels) */
+  --color-correct: #f1f5f9;     /* slate-100 */
+  --color-incorrect: #fb7185;   /* rose-400 (subtle, not jarring) */
+  --color-extra: #fda4af;       /* rose-300 */
+  --color-accent: #fbbf24;      /* amber-400 — the single restrained accent */
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html { color-scheme: dark; }
+  body {
+    background-color: var(--color-bg);
+    color: var(--color-text-muted);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tnum { font-variant-numeric: tabular-nums; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.001ms !important;
+      transition-duration: 0.001ms !important;
+    }
+  }
+}

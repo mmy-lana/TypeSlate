@@ -1,0 +1,32 @@
+# Local-only working docs (ephemeral, regenerated per run)
+PLAN.md
+AUDIT.md
+
+# Secrets / credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+id_rsa*
+.npmrc
+.netrc
+secrets/**
+credentials/**
+
+# Build output
+node_modules/
+dist/
+dist-ssr/
+.turbo/
+.next/
+*.local
+*.tsbuildinfo
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+*.log
