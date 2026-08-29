@@ -10,7 +10,8 @@ import { useTypingStore } from '../store/typingStore';
  *
  * - `Esc` → reset the test and request a fresh text.
  * - `Tab` + `Enter` → same reset, Monkeytype-style. Tab is captured only while
- *   running so keyboard users can still navigate the chrome when idle/finished.
+ *   the typing surface (`[data-ts-input]`) is focused, so keyboard users can
+ *   still navigate the chrome after clicking a button.
  *
  * `enabled` can be turned off while an overlay (e.g. stats modal) is open so
  * Esc/Tab don't fight the overlay's own keyboard handling.
@@ -30,7 +31,10 @@ export function useTypingEngine(options: { enabled?: boolean } = {}): { isActive
 
       if (key === 'Tab') {
         tabDownRef.current = true;
-        if (phase === 'running') event.preventDefault();
+        const typingFocused =
+          document.activeElement instanceof HTMLElement &&
+          document.activeElement.hasAttribute('data-ts-input');
+        if (typingFocused) event.preventDefault();
         return;
       }
 
@@ -56,7 +60,7 @@ export function useTypingEngine(options: { enabled?: boolean } = {}): { isActive
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
     };
-  }, [phase, reset, enabled]);
+  }, [reset, enabled]);
 
   return { isActive: phase === 'running' };
 }
