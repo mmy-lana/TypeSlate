@@ -1,5 +1,5 @@
-import type { TestMode } from '../config/types';
-import type { PerSecondSample, TextSource } from '../typing/types';
+import type { TestConfig, TestMode } from '../config/types';
+import type { Metrics, PerSecondSample, TextSource, TextSourceResult, TypingSnapshot } from '../typing/types';
 
 export interface TestRecord {
   id: string;
@@ -55,6 +55,40 @@ export function isTestRecord(value: unknown): value is TestRecord {
     typeof record.consistency === 'number' &&
     Array.isArray(record.perSecond)
   );
+}
+
+/** Build a persisted record from a finished test's store state. */
+export function buildTestRecord(
+  snapshot: TypingSnapshot,
+  perSecond: readonly PerSecondSample[],
+  source: TextSourceResult,
+  config: TestConfig,
+  metrics: Metrics,
+  elapsedMs: number,
+): TestRecord {
+  const id =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `ts-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  return {
+    id,
+    completedAt: snapshot.finishedAt ?? Date.now(),
+    mode: config.mode,
+    config: { time: config.time, words: config.words },
+    source: source.source,
+    targetChars: snapshot.chars.length,
+    correctChars: metrics.correctChars,
+    incorrectChars: metrics.incorrectChars,
+    extraChars: metrics.extraChars,
+    missedChars: metrics.missedChars,
+    errorsTotal: snapshot.errorsTotal,
+    durationSec: elapsedMs / 1000,
+    wpm: metrics.netWpm,
+    rawWpm: metrics.rawWpm,
+    accuracy: metrics.accuracy,
+    consistency: metrics.consistency,
+    perSecond: [...perSecond],
+  };
 }
 
 export function isHistoryFile(value: unknown): value is HistoryFile {
