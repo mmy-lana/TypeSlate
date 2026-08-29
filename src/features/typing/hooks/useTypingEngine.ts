@@ -10,15 +10,20 @@ import { useTypingStore } from '../store/typingStore';
  * - `Tab` + `Enter` → same reset, Monkeytype-style. Tab is captured only while
  *   running so keyboard users can still navigate the chrome when idle/finished.
  *
+ * `enabled` can be turned off while an overlay (e.g. stats modal) is open so
+ * Esc/Tab don't fight the overlay's own keyboard handling.
+ *
  * Returns `isActive` for distraction-free dimming (true while running).
  */
-export function useTypingEngine(): { isActive: boolean } {
+export function useTypingEngine(options: { enabled?: boolean } = {}): { isActive: boolean } {
+  const { enabled = true } = options;
   const phase = useTypingStore((state) => state.snapshot.phase);
   const applyKey = useTypingStore((state) => state.applyKey);
   const reset = useTypingStore((state) => state.reset);
   const tabDownRef = useRef(false);
 
   useEffect(() => {
+    if (!enabled) return;
     const handleKeyDown = (event: KeyboardEvent): void => {
       const key = event.key;
 
@@ -59,7 +64,7 @@ export function useTypingEngine(): { isActive: boolean } {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
     };
-  }, [phase, applyKey, reset]);
+  }, [phase, applyKey, reset, enabled]);
 
   return { isActive: phase === 'running' };
 }
