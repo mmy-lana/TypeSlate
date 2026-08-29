@@ -52,11 +52,18 @@ export function netWpmAt(typedEntries: number, uncorrectedErrors: number, elapse
 
 /**
  * Consistency: 100 × (1 − coefficient of variation) over per-second raw WPM
- * samples (sample standard deviation). Requires ≥2 samples, else 100.
+ * samples (sample standard deviation). Requires ≥2 ACTIVE samples, else 100.
+ *
+ * `useTimer` prepends a baseline sample at second 0 (`pushSecond(0, 0)` →
+ * `buildSample` → `{ second: 0, rawWpm: 0 }`) at the start of every test so
+ * charts begin at t=0. That t=0 zero is excluded here — including it would
+ * inflate the sample variance and deflate consistency (≈44% instead of the
+ * expected 85–98% for a steady typist).
  */
 export function computeConsistency(samples: readonly PerSecondSample[]): number {
-  if (samples.length < 2) return 100;
-  const values = samples.map((sample) => sample.rawWpm);
+  const activeSamples = samples.filter((sample) => sample.second > 0);
+  if (activeSamples.length < 2) return 100;
+  const values = activeSamples.map((sample) => sample.rawWpm);
   const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
   if (mean <= 0) return 100;
   const variance =

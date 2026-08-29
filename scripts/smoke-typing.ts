@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { appendText, applyKey, initTest, isComplete } from '../src/features/typing/engine';
-import { buildSample, computeMetrics, countRemainingWords } from '../src/features/typing/metrics';
+import { buildSample, computeConsistency, computeMetrics, countRemainingWords } from '../src/features/typing/metrics';
 import { buildAppendBatch } from '../src/features/typing/sources';
 import { useTypingStore } from '../src/features/typing/store/typingStore';
 import type { TestRecord } from '../src/features/history/types';
@@ -203,6 +203,39 @@ check('Bug 4.2: pruneForStorage keeps 20 full perSecond and strips older ones', 
   assert.equal(pruned[24].perSecond.length, 0, 'oldest stripped to []');
   assert.equal(pruned[24].wpm, validRecord.wpm, 'scalars preserved on stripped records');
   assert.equal(pruned[24].mode, validRecord.mode, 'mode preserved on stripped records');
+});
+
+// --- Bug 3: consistency filters the t=0 baseline (rawWpm 0) sample ----------
+check('Bug 3: computeConsistency ignores the second-0 baseline sample', () => {
+  // useTimer pushes pushSecond(0,0) -> buildSample -> { second:0, rawWpm:0 }
+  // at the start of every test. The old code included it, inflating variance
+  // and deflating consistency to ~44%. The fix filters second > 0 first.
+  const baseline = buildSample(initTest('a b c d', { mode: 'time', time: 30 }), 0, 0);
+  assert.equal(baseline.second, 0, 'baseline is at second 0');
+  assert.equal(baseline.rawWpm, 0, 'baseline rawWpm is 0');
+
+  const withBaseline = [
+    baseline,
+    { second: 1, wpm: 58, rawWpm: 60, errors: 0 },
+    { second: 2, wpm: 58, rawWpm: 60, errors: 0 },
+    { second: 3, wpm: 58, rawWpm: 60, errors: 0 },
+    { second: 4, wpm: 58, rawWpm: 60, errors: 0 },
+    { second: 5, wpm: 58, rawWpm: 60, errors: 0 },
+  ];
+  // Five identical active samples -> coefficient of variation 0 -> 100.
+  // (Old code including the t=0 zero would score far below 100.)
+  assert.equal(
+    computeConsistency(withBaseline),
+    100,
+    'steady active samples with a t=0 baseline should yield 100 consistency',
+  );
+
+  // Fewer than 2 active samples (only second 0 + second 1) -> 100 (insufficient data).
+  assert.equal(
+    computeConsistency([baseline, { second: 1, wpm: 50, rawWpm: 60, errors: 0 }]),
+    100,
+    'fewer than 2 active samples returns 100',
+  );
 });
 
 console.log('\nAll smoke assertions passed.');
