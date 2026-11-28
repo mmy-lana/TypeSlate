@@ -53,7 +53,8 @@ All metrics are computed from the typed character stream (see
 
 ## The five modes
 
-All five are reachable from the config bar (`src/features/config/types.ts`).
+All five are reachable from the mode selector in the header bar (`src/features/config/types.ts`,
+`src/organisms/HeaderBar.tsx`); the config bar below it carries the length controls.
 
 | Mode | Length control | Text source | Test ends when |
 |---|---|---|---|
@@ -77,17 +78,17 @@ Verification evidence for everything this README asserts:
 
 | # | Claim | Evidence | Result |
 |---|---|---|---|
-| 1 | raw WPM = typedEntries / 5 / minutes | `scripts/scoring-battery.ts` batteries 1–7, 9 (9/9 green) | ✅ verified |
-| 2 | net WPM subtracts uncorrected errors and clamps at 0 | battery 2, 3, 6 | ✅ verified |
-| 3 | accuracy denominator is typed entries (correct + incorrect + extra); 100 when nothing typed | battery 2, 3, 6, 7 | ✅ verified |
-| 4 | corrected mistakes cost no accuracy/net-WPM penalty | battery 4 | ✅ verified |
-| 5 | missedChars = 0 in time mode; pending count in other modes | battery 5 | ✅ verified |
-| 6 | completion is mode-specific: timer (time) vs buffer exhaustion (all others) | battery 8 | ✅ verified |
-| 7 | restart (Esc / Tab+Enter) clears the run; errorsTotal is never decremented | battery 9 | ✅ verified |
-| 8 | all five modes are reachable from the config bar | `src/features/config/types.ts`, `src/molecules/ModeSelector.tsx`, UI smoke | ✅ verified |
-| 9 | every text source has a local/inline fallback | `src/features/typing/sources.ts`, `public/*.json` fixtures | ✅ verified |
-| 10 | run history persists to localStorage (bounded, quota-guarded) | `src/features/history/storage.ts` | ✅ verified |
-| 11 | performance (60 FPS / 120 FPS) | — | ⛔ not claimed / not measured |
+| 1 | raw WPM = typedEntries / 5 / minutes | `scripts/scoring-battery.ts` batteries 1–7, 9 (9/9 green) | Verified |
+| 2 | net WPM subtracts uncorrected errors and clamps at 0 | battery 2, 3, 6 | Verified |
+| 3 | accuracy denominator is typed entries (correct + incorrect + extra); 100 when nothing typed | battery 2, 3, 6, 7 | Verified |
+| 4 | corrected mistakes cost no accuracy/net-WPM penalty | battery 4 | Verified |
+| 5 | missedChars = 0 in time mode; pending count in other modes | battery 5 | Verified |
+| 6 | completion is mode-specific: timer (time) vs buffer exhaustion (all others) | battery 8 | Verified |
+| 7 | restart (Esc / Tab+Enter) clears the run; errorsTotal is never decremented | battery 9 | Verified |
+| 8 | all five modes are reachable from the header bar's mode selector | `src/features/config/types.ts`, `src/organisms/HeaderBar.tsx`, `src/molecules/ModeSelector.tsx`, UI smoke | Verified |
+| 9 | every text source has a local/inline fallback | `src/features/typing/sources.ts`, `public/*.json` fixtures | Verified |
+| 10 | run history persists to localStorage (bounded, quota-guarded) | `src/features/history/storage.ts` | Verified |
+| 11 | performance (60 FPS / 120 FPS) | — | Not claimed / not measured |
 
 ## Verification commands
 
