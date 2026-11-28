@@ -68,7 +68,7 @@ export function ImportExportBar({ history }: ImportExportBarProps) {
           Export JSON
         </Button>
 
-        <label className="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md bg-surface-2 px-4 py-2 text-sm font-medium text-text transition-colors duration-150 hover:bg-slate-700 focus-within:ring-2 focus-within:ring-accent focus-within:ring-offset-2 focus-within:ring-offset-surface active:bg-slate-600">
+        <label className="relative inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md bg-surface-2 px-4 py-2 text-sm font-medium text-text transition-colors duration-150 hover:bg-slate-700 focus-within:ring-2 focus-within:ring-accent focus-within:ring-offset-2 focus-within:ring-offset-surface active:bg-slate-600">
           <Upload aria-hidden="true" className="h-4 w-4" />
           Import JSON
           <input
@@ -76,7 +76,7 @@ export function ImportExportBar({ history }: ImportExportBarProps) {
             name="history-import"
             type="file"
             accept="application/json,.json"
-            className="sr-only"
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
             aria-label="Import history from a JSON file"
             onChange={(event) => {
               const file = event.target.files?.[0];

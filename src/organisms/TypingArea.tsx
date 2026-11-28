@@ -240,14 +240,14 @@ export function TypingArea({ status, source }: TypingAreaProps) {
       <input
         ref={inputRef}
         data-ts-input
-        aria-hidden="true"
+        aria-label="Typing input"
         autoComplete="off"
         autoCapitalize="none"
         autoCorrect="off"
         spellCheck={false}
         enterKeyHint="send"
         inputMode="text"
-        className="absolute opacity-0 pointer-events-none -z-10 h-px w-px"
+        className="absolute opacity-0 pointer-events-none -z-10 h-6 w-6"
         style={{ left: 0, top: 0 }}
         defaultValue=""
         onKeyDown={onInputKeyDown}
